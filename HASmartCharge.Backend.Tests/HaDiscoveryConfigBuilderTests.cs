@@ -21,9 +21,46 @@ public class HaDiscoveryConfigBuilderTests
     }
 
     [Fact]
-    public void Build_produces_all_twelve_entities()
+    public void Build_produces_all_fourteen_entities()
     {
-        Assert.Equal(12, Build().Count);
+        Assert.Equal(14, Build().Count);
+    }
+
+    [Fact]
+    public void Charge_buttons_are_stateless_and_use_the_configured_base_topic()
+    {
+        var configs = Build(Settings(baseTopic: "myhome/ev"));
+
+        var start = PayloadFor(configs, "button", "charge_start");
+        Assert.Equal("myhome/ev/charge/start/press", start.GetProperty("command_topic").GetString());
+        Assert.Equal("PRESS", start.GetProperty("payload_press").GetString());
+        Assert.False(start.TryGetProperty("state_topic", out _));
+
+        var stop = PayloadFor(configs, "button", "charge_stop");
+        Assert.Equal("myhome/ev/charge/stop/press", stop.GetProperty("command_topic").GetString());
+    }
+
+    [Fact]
+    public void Charge_buttons_require_both_the_app_and_their_own_availability_topic()
+    {
+        var configs = Build();
+
+        foreach (var (objectId, availableTopic) in new[]
+        {
+            ("charge_start", "hasmartcharge/charge/start/available"),
+            ("charge_stop", "hasmartcharge/charge/stop/available"),
+        })
+        {
+            var button = PayloadFor(configs, "button", objectId);
+            Assert.Equal("all", button.GetProperty("availability_mode").GetString());
+
+            var topics = button.GetProperty("availability")
+                .EnumerateArray()
+                .Select(a => a.GetProperty("topic").GetString())
+                .ToList();
+            Assert.Contains("hasmartcharge/status", topics);
+            Assert.Contains(availableTopic, topics);
+        }
     }
 
     [Fact]

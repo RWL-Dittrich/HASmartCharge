@@ -38,6 +38,11 @@ public sealed class MqttTopics
         SwitchAvailable = $"{b}/switch/operative/available";
         SwitchSet = $"{b}/switch/operative/set";
 
+        ChargeStartPress = $"{b}/charge/start/press";
+        ChargeStopPress = $"{b}/charge/stop/press";
+        ChargeStartAvailable = $"{b}/charge/start/available";
+        ChargeStopAvailable = $"{b}/charge/stop/available";
+
         HaBirth = $"{_discoveryPrefix}/status";
     }
 
@@ -60,6 +65,18 @@ public sealed class MqttTopics
     public string SwitchState { get; }
     public string SwitchAvailable { get; }
     public string SwitchSet { get; }
+
+    /// <summary>Command topic for the HA "Start charging" button (payload ignored).</summary>
+    public string ChargeStartPress { get; }
+
+    /// <summary>Command topic for the HA "Stop charging" button (payload ignored).</summary>
+    public string ChargeStopPress { get; }
+
+    /// <summary>Availability topic for the "Start charging" button ("online"/"offline").</summary>
+    public string ChargeStartAvailable { get; }
+
+    /// <summary>Availability topic for the "Stop charging" button ("online"/"offline").</summary>
+    public string ChargeStopAvailable { get; }
 
     /// <summary>HA birth/last-will topic we subscribe to; "online" means HA (re)started.</summary>
     public string HaBirth { get; }

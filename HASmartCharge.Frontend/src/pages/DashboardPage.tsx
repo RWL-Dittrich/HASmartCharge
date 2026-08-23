@@ -71,6 +71,14 @@ export function DashboardPage() {
 
   const deadlineIn = plan ? formatDuration(new Date().toISOString(), plan.deadlineUtc) : null
 
+  // Mirrors MqttChargeButtonRule.cs, so the dashboard and the Home Assistant buttons agree on when
+  // a press makes sense. SuspendedEV (the car ended the session itself) is deliberately not
+  // startable — ChargeControlService refuses to resume it on Zaptec.
+  const canStart =
+    (chargerStatus?.connected ?? false) &&
+    (chargerStatus?.connectorStatus === 'Preparing' || chargerStatus?.connectorStatus === 'SuspendedEVSE')
+  const canStop = (chargerStatus?.connected ?? false) && chargerStatus?.connectorStatus === 'Charging'
+
   async function handleSetPower(kw: number) {
     setActionError(null)
     try {
@@ -220,16 +228,18 @@ export function DashboardPage() {
             <div className="flex gap-2 pt-1">
               <button
                 onClick={handleStart}
-                disabled={startCharge.isPending}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-md bg-emerald-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-500 disabled:opacity-50"
+                disabled={startCharge.isPending || !canStart}
+                title={canStart ? undefined : 'Plug in the car first (or charging is already running)'}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-md bg-emerald-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {startCharge.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
                 Start
               </button>
               <button
                 onClick={handleStop}
-                disabled={stopCharge.isPending}
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-md bg-[#232938] border border-[#2a3042] px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-[#2a3042] disabled:opacity-50"
+                disabled={stopCharge.isPending || !canStop}
+                title={canStop ? undefined : 'Only available while charging'}
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-md bg-[#232938] border border-[#2a3042] px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-[#2a3042] disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {stopCharge.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Square className="h-4 w-4" />}
                 Stop

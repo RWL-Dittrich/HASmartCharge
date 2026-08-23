@@ -7,7 +7,7 @@ namespace HASmartCharge.Backend.Services.Mqtt;
 public record DiscoveryConfig(string Topic, string Payload);
 
 /// <summary>
-/// Pure builder for the 12 Home Assistant MQTT discovery configs that make up the HASmartCharge
+/// Pure builder for the 14 Home Assistant MQTT discovery configs that make up the HASmartCharge
 /// device. Per-component (classic) discovery: one retained config per entity, all sharing the same
 /// <c>device.identifiers</c> so HA groups them under one device.
 ///
@@ -165,6 +165,34 @@ public static class HaDiscoveryConfigBuilder
         };
         operative["availability_mode"] = "all";
         Add("switch", "operative", operative);
+
+        // --- Buttons (manual start/stop) ---
+
+        // Stateless: HA buttons have no state topic. Pressing one runs the same manual start/stop
+        // path as the dashboard buttons, including the manual-override window.
+        //
+        // Dual availability with mode "all", like the Operative switch: available only when the app
+        // is online AND the connector is in a state where the press makes sense (MqttChargeButtonRule),
+        // so HA greys the button out instead of accepting a press that would do nothing.
+        Dictionary<string, object?> Button(string objectId, string name, string commandTopic, string availableTopic, string icon) => new()
+        {
+            ["name"] = name,
+            ["unique_id"] = $"{MqttTopics.NodeId}_{objectId}",
+            ["command_topic"] = commandTopic,
+            ["payload_press"] = "PRESS",
+            ["icon"] = icon,
+            ["availability"] = new object[]
+            {
+                new Dictionary<string, object?> { ["topic"] = topics.Status },
+                new Dictionary<string, object?> { ["topic"] = availableTopic },
+            },
+            ["availability_mode"] = "all",
+            ["device"] = Device(),
+            ["origin"] = Origin(),
+        };
+
+        Add("button", "charge_start", Button("charge_start", "Start charging", topics.ChargeStartPress, topics.ChargeStartAvailable, "mdi:play"));
+        Add("button", "charge_stop", Button("charge_stop", "Stop charging", topics.ChargeStopPress, topics.ChargeStopAvailable, "mdi:stop"));
 
         return configs;
     }
