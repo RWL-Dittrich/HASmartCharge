@@ -28,7 +28,7 @@ public sealed record MqttConnectionOptions(
         return new MqttConnectionOptions(
             s.Host, s.Port, s.Username, s.Password, s.UseTls, s.ClientId,
             topics.Status,
-            new[] { topics.SwitchSet, topics.HaBirth });
+            new[] { topics.SwitchSet, topics.ChargeStartPress, topics.ChargeStopPress, topics.HaBirth });
     }
 }
 

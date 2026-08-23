@@ -30,6 +30,8 @@ public record MqttSnapshot(
     string PlanEstimatedCost,
     string SwitchState,
     string SwitchAvailable,
+    string ChargeStartAvailable,
+    string ChargeStopAvailable,
     string Currency,
     string ChargePointId);
 
@@ -134,6 +136,8 @@ public sealed class MqttSnapshotBuilder
             PlanEstimatedCost: plan is null ? Unknown : Num(plan.EstimatedCost),
             SwitchState: switchOn ? "ON" : "OFF",
             SwitchAvailable: switchAvailable ? "online" : "offline",
+            ChargeStartAvailable: MqttChargeButtonRule.CanStart(isConnected, connector?.Status) ? "online" : "offline",
+            ChargeStopAvailable: MqttChargeButtonRule.CanStop(isConnected, connector?.Status) ? "online" : "offline",
             Currency: currency,
             ChargePointId: charger?.ActiveChargerId ?? "");
     }

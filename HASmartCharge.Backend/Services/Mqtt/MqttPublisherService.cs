@@ -21,6 +21,9 @@ public sealed class MqttPublisherService : BackgroundService, IMqttPublisherStat
 {
     private static readonly TimeSpan _tickInterval = TimeSpan.FromSeconds(10);
 
+    /// <summary>Manual-override window a charge button press opens — same default as ChargeController.</summary>
+    private static readonly TimeSpan _pressOverrideWindow = TimeSpan.FromMinutes(60);
+
     private static readonly string _swVersion =
         typeof(MqttPublisherService).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";
 
@@ -207,6 +210,8 @@ public sealed class MqttPublisherService : BackgroundService, IMqttPublisherStat
         yield return (t.PlanEstimatedCost, s.PlanEstimatedCost);
         yield return (t.SwitchState, s.SwitchState);
         yield return (t.SwitchAvailable, s.SwitchAvailable);
+        yield return (t.ChargeStartAvailable, s.ChargeStartAvailable);
+        yield return (t.ChargeStopAvailable, s.ChargeStopAvailable);
     }
 
     private async Task RebuildConnectionAsync(MqttSettings settings, string connSignature)
@@ -289,6 +294,14 @@ public sealed class MqttPublisherService : BackgroundService, IMqttPublisherStat
         {
             await _commandHandler.HandleAsync(payload, PublishSwitchStateAsync, PublishSwitchAvailableAsync, _stoppingToken);
         }
+        else if (topic == topics.ChargeStartPress)
+        {
+            await HandleChargePressAsync(start: true);
+        }
+        else if (topic == topics.ChargeStopPress)
+        {
+            await HandleChargePressAsync(start: false);
+        }
         else if (topic == topics.HaBirth)
         {
             if (string.Equals(payload.Trim(), "online", StringComparison.OrdinalIgnoreCase))
@@ -299,6 +312,41 @@ public sealed class MqttPublisherService : BackgroundService, IMqttPublisherStat
             {
                 _logger.LogDebug("Ignoring HA birth payload '{Payload}'.", payload);
             }
+        }
+    }
+
+    /// <summary>
+    /// Runs the same manual start/stop path as the dashboard buttons (POST /api/charge/start|stop),
+    /// including the manual-override window that pauses the orchestrator's automatic toggling.
+    /// Stateless — HA buttons have no state to publish back. Never throws into the MQTT callback.
+    /// </summary>
+    private async Task HandleChargePressAsync(bool start)
+    {
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var control = scope.ServiceProvider.GetRequiredService<IChargeControlService>();
+
+            if (start)
+            {
+                await control.StartChargingAsync(_stoppingToken);
+            }
+            else
+            {
+                await control.StopChargingAsync(_stoppingToken);
+            }
+
+            // Only after the call succeeded — a press against a stale retained availability topic
+            // must not silently pause the orchestrator for an hour while doing nothing.
+            scope.ServiceProvider.GetRequiredService<ManualOverrideState>().Activate(_pressOverrideWindow);
+
+            _logger.LogInformation("MQTT charge {Action} button pressed.", start ? "start" : "stop");
+        }
+        catch (Exception ex)
+        {
+            // A misconfigured HA service or an absent transaction throws InvalidOperationException;
+            // that must not kill the MQTT loop.
+            _logger.LogWarning(ex, "MQTT charge {Action} command failed.", start ? "start" : "stop");
         }
     }
 
